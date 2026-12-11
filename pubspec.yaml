@@ -1,0 +1,29 @@
+name: listku
+description: "Aplikasi Pencatatan dan Pengelolaan Belanja Harian Berbasis Mobile Menggunakan Flutter."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.6
+  sqflite: ^2.4.5+1
+  path: ^1.9.0
+  intl: ^0.20.2
+  fl_chart: ^1.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+
+flutter:
+  uses-material-design: true
