@@ -1,62 +1,126 @@
 import 'package:flutter/material.dart';
-import 'package:listku/screens/shopping_detail_screen.dart';
+import 'package:listku/screens/add_item_screen.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
+import 'package:listku/utils/app_constants.dart';
 import 'package:listku/widgets/empty_state.dart';
+import 'package:listku/widgets/shopping_item_card.dart';
 
-class ShoppingListsScreen extends StatefulWidget {
-  const ShoppingListsScreen({super.key});
+class ShoppingDetailScreen extends StatefulWidget {
+  final String listName;
+  final DateTime createdAt;
+  final bool isReadOnly;
+  final List<Map<String, dynamic>>? initialItems;
+
+  const ShoppingDetailScreen({
+    super.key,
+    required this.listName,
+    required this.createdAt,
+    this.isReadOnly = false,
+    this.initialItems,
+  });
 
   @override
-  State<ShoppingListsScreen> createState() => _ShoppingListsScreenState();
+  State<ShoppingDetailScreen> createState() => _ShoppingDetailScreenState();
 }
 
-class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
-  bool _sortNewestFirst = true;
+class _ShoppingDetailScreenState extends State<ShoppingDetailScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedCategory = 'Semua';
+  String _statusFilter = 'Semua'; // Semua | Belum | Sudah
 
-  final List<Map<String, dynamic>> _sampleLists = [
-    {
-      'id': 1,
-      'name': 'Belanja Mingguan',
-      'createdAt': DateTime.now(),
-      'boughtCount': 2,
-      'totalCount': 3,
-      'estimatedTotal': 139000,
-    },
-    {
-      'id': 2,
-      'name': 'Belanja Kebutuhan Dapur',
-      'createdAt': DateTime.now().subtract(const Duration(days: 1)),
-      'boughtCount': 2,
-      'totalCount': 4,
-      'estimatedTotal': 80000,
-    },
-    {
-      'id': 3,
-      'name': 'Belanja Dadakan',
-      'createdAt': DateTime.now().subtract(const Duration(days: 2)),
-      'boughtCount': 0,
-      'totalCount': 3,
-      'estimatedTotal': 50000,
-    },
-  ];
+  late final List<Map<String, dynamic>> _items;
 
-  List<Map<String, dynamic>> get _sortedLists {
-    final copy = List<Map<String, dynamic>>.from(_sampleLists);
-    copy.sort((a, b) {
-      final dateA = a['createdAt'] as DateTime;
-      final dateB = b['createdAt'] as DateTime;
-      return _sortNewestFirst ? dateB.compareTo(dateA) : dateA.compareTo(dateB);
-    });
-    return copy;
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.initialItems != null
+        ? widget.initialItems!
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : [
+            {
+              'id': 1,
+              'name': 'Beras Premium 5 Kg',
+              'category': 'Makanan dan Minuman',
+              'quantity': 1.0,
+              'unit': 'Pack',
+              'estimatedPrice': 75000,
+              'actualPrice': 73000,
+              'isBought': true,
+            },
+            {
+              'id': 2,
+              'name': 'Minyak Goreng',
+              'category': 'Kebutuhan Dapur',
+              'quantity': 2.0,
+              'unit': 'Liter',
+              'estimatedPrice': 18000,
+              'actualPrice': 0,
+              'isBought': false,
+            },
+            {
+              'id': 3,
+              'name': 'Sabun Mandi Cair',
+              'category': 'Perlengkapan Mandi',
+              'quantity': 1.0,
+              'unit': 'Botol',
+              'estimatedPrice': 28000,
+              'actualPrice': 28000,
+              'isBought': true,
+            },
+          ];
   }
 
-  Future<void> _showListFormDialog({Map<String, dynamic>? existing}) async {
-    final result = await showDialog<String>(
-      context: context,
-      builder: (_) => _ListNameDialog(
-        initialName: existing != null ? existing['name'] as String : '',
-        isEdit: existing != null,
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  int get _totalEstimated {
+    return _items.fold(0, (sum, item) {
+      final qty = (item['quantity'] as num).toDouble();
+      final price = item['estimatedPrice'] as int;
+      return sum + (qty * price).round();
+    });
+  }
+
+  int get _totalActual {
+    return _items.fold(0, (sum, item) {
+      if (item['isBought'] != true) return sum;
+      final qty = (item['quantity'] as num).toDouble();
+      final price = item['actualPrice'] as int;
+      return sum + (qty * price).round();
+    });
+  }
+
+  int get _boughtCount =>
+      _items.where((item) => item['isBought'] == true).length;
+
+  int get _unboughtCount => _items.length - _boughtCount;
+
+  List<Map<String, dynamic>> get _filteredItems {
+    return _items.where((item) {
+      final name = (item['name'] as String).toLowerCase();
+      final matchesSearch =
+          _searchQuery.isEmpty || name.contains(_searchQuery.toLowerCase());
+      final matchesCategory =
+          _selectedCategory == 'Semua' || item['category'] == _selectedCategory;
+      final isBought = item['isBought'] as bool;
+      final matchesStatus = _statusFilter == 'Semua' ||
+          (_statusFilter == 'Sudah' && isBought) ||
+          (_statusFilter == 'Belum' && !isBought);
+      return matchesSearch && matchesCategory && matchesStatus;
+    }).toList();
+  }
+
+  Future<void> _openAddOrEditItem({Map<String, dynamic>? existing}) async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddItemScreen(initialItem: existing),
       ),
     );
 
@@ -64,38 +128,46 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
 
     setState(() {
       if (existing != null) {
-        existing['name'] = result;
+        final idx = _items.indexWhere((e) => e['id'] == existing['id']);
+        if (idx != -1) _items[idx] = result;
       } else {
-        _sampleLists.add({
-          'id': DateTime.now().millisecondsSinceEpoch,
-          'name': result,
-          'createdAt': DateTime.now(),
-          'boughtCount': 0,
-          'totalCount': 0,
-          'estimatedTotal': 0,
-        });
+        _items.add(result);
       }
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          existing != null
-              ? 'Nama daftar berhasil diperbarui.'
-              : 'Daftar "$result" berhasil ditambahkan.',
-        ),
-      ),
-    );
   }
 
-  Future<void> _confirmDelete(Map<String, dynamic> listItem) async {
+  Future<void> _toggleBought(Map<String, dynamic> item) async {
+    final currentlyBought = item['isBought'] as bool;
+    if (currentlyBought) {
+      setState(() {
+        item['isBought'] = false;
+      });
+      return;
+    }
+
+    final actualPrice = await showDialog<int>(
+      context: context,
+      builder: (_) => _ActualPriceDialog(
+        itemName: item['name'] as String,
+        initialPrice: (item['actualPrice'] as int) > 0
+            ? item['actualPrice'] as int
+            : item['estimatedPrice'] as int,
+      ),
+    );
+
+    if (actualPrice == null || !mounted) return;
+    setState(() {
+      item['actualPrice'] = actualPrice;
+      item['isBought'] = true;
+    });
+  }
+
+  Future<void> _confirmDelete(Map<String, dynamic> item) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Daftar Belanja?'),
-        content: Text(
-          'Daftar "${listItem['name']}" beserta seluruh barang di dalamnya akan dihapus.',
-        ),
+        title: const Text('Hapus Barang?'),
+        content: Text('Barang "${item['name']}" akan dihapus dari daftar ini.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -112,22 +184,65 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
 
     if (confirm == true && mounted) {
       setState(() {
-        _sampleLists.removeWhere((item) => item['id'] == listItem['id']);
+        _items.removeWhere((e) => e['id'] == item['id']);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Daftar "${listItem['name']}" dihapus.')),
-      );
     }
   }
 
-  void _markAsDone(Map<String, dynamic> listItem) {
-    setState(() {
-      _sampleLists.removeWhere((item) => item['id'] == listItem['id']);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Daftar "${listItem['name']}" ditandai selesai.',
+  void _showItemDetailSheet(Map<String, dynamic> item) {
+    final qty = (item['quantity'] as num).toDouble();
+    final estPrice = item['estimatedPrice'] as int;
+    final actPrice = item['actualPrice'] as int;
+    final isBought = item['isBought'] as bool;
+
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item['name'] as String,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _DetailRow('Kategori', item['category'] as String),
+            _DetailRow(
+              'Jumlah',
+              '${AppConstants.formatQuantity(qty)} ${item['unit']}',
+            ),
+            _DetailRow(
+              'Estimasi Satuan',
+              CurrencyFormatter.formatRupiah(estPrice),
+            ),
+            _DetailRow(
+              'Subtotal Estimasi',
+              CurrencyFormatter.formatRupiah((qty * estPrice).round()),
+            ),
+            _DetailRow(
+              'Status',
+              isBought ? 'Sudah Dibeli' : 'Belum Dibeli',
+            ),
+            if (isBought) ...[
+              _DetailRow(
+                'Harga Aktual Satuan',
+                CurrencyFormatter.formatRupiah(actPrice),
+              ),
+              _DetailRow(
+                'Subtotal Aktual',
+                CurrencyFormatter.formatRupiah((qty * actPrice).round()),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -135,185 +250,295 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lists = _sortedLists;
+    final filtered = _filteredItems;
+    final remaining = _totalEstimated - _totalActual;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Daftar Belanja'),
-        actions: [
-          IconButton(
-            tooltip: _sortNewestFirst ? 'Urutkan: Terlama' : 'Urutkan: Terbaru',
-            onPressed: () {
-              setState(() {
-                _sortNewestFirst = !_sortNewestFirst;
-              });
-            },
-            icon: const Icon(Icons.sort_rounded),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.listName, style: const TextStyle(fontSize: 18)),
+            Text(
+              CurrencyFormatter.formatDate(widget.createdAt),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Container(
+            color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: Column(
+              children: [
+                Card(
+                  color: AppColors.primaryLight,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _CostMetric(
+                              label: 'Total Estimasi',
+                              value: CurrencyFormatter.formatRupiah(
+                                _totalEstimated,
+                              ),
+                            ),
+                            _CostMetric(
+                              label: 'Pengeluaran Aktual',
+                              value: CurrencyFormatter.formatRupiah(
+                                _totalActual,
+                              ),
+                              alignEnd: true,
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 18),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Sisa Anggaran: ${CurrencyFormatter.formatRupiah(remaining)}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: remaining < 0
+                                    ? AppColors.danger
+                                    : AppColors.primaryDark,
+                              ),
+                            ),
+                            Text(
+                              '$_boughtCount dibeli • $_unboughtCount belum',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _searchController,
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value;
+                    });
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama barang...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                              });
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildStatusChip('Semua', 'Semua'),
+                      const SizedBox(width: 6),
+                      _buildStatusChip('Belum', 'Belum Dibeli'),
+                      const SizedBox(width: 6),
+                      _buildStatusChip('Sudah', 'Sudah Dibeli'),
+                      const SizedBox(width: 10),
+                      DropdownButton<String>(
+                        value: _selectedCategory,
+                        underline: const SizedBox.shrink(),
+                        items: ['Semua', ...AppConstants.categories]
+                            .map(
+                              (cat) => DropdownMenuItem(
+                                value: cat,
+                                child: Text(
+                                  cat == 'Semua' ? 'Semua Kategori' : cat,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() {
+                              _selectedCategory = value;
+                            });
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: filtered.isEmpty
+                ? EmptyState(
+                    icon: Icons.shopping_cart_outlined,
+                    title: _items.isEmpty
+                        ? 'Belum Ada Barang'
+                        : 'Barang Tidak Ditemukan',
+                    subtitle: _items.isEmpty
+                        ? 'Tambahkan barang kebutuhan belanjamu ke dalam daftar ini.'
+                        : 'Coba ubah kata kunci pencarian atau filter.',
+                    actionLabel:
+                        _items.isEmpty && !widget.isReadOnly ? 'Tambah Barang' : null,
+                    onAction: _items.isEmpty && !widget.isReadOnly
+                        ? () => _openAddOrEditItem()
+                        : null,
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final item = filtered[index];
+                      return ShoppingItemCard(
+                        item: item,
+                        isReadOnly: widget.isReadOnly,
+                        onTap: () => _showItemDetailSheet(item),
+                        onToggleBought: () => _toggleBought(item),
+                        onEdit: () => _openAddOrEditItem(existing: item),
+                        onDelete: () => _confirmDelete(item),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
-      body: lists.isEmpty
-          ? EmptyState(
-              icon: Icons.receipt_long_outlined,
-              title: 'Belum Ada Daftar Belanja',
-              subtitle:
-                  'Buat daftar belanja pertamamu agar kebutuhan harian lebih teratur.',
-              actionLabel: 'Buat Daftar Belanja',
-              onAction: () => _showListFormDialog(),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              itemCount: lists.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final item = lists[index];
-                final String name = item['name'] as String;
-                final DateTime createdAt = item['createdAt'] as DateTime;
-                final int bought = item['boughtCount'] as int;
-                final int total = item['totalCount'] as int;
-                final int estimated = item['estimatedTotal'] as int;
-                final double progress = total == 0 ? 0 : bought / total;
-
-                return Card(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ShoppingDetailScreen(
-                            listName: name,
-                            createdAt: createdAt,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              PopupMenuButton<String>(
-                                onSelected: (value) {
-                                  if (value == 'edit') {
-                                    _showListFormDialog(existing: item);
-                                  } else if (value == 'done') {
-                                    _markAsDone(item);
-                                  } else if (value == 'delete') {
-                                    _confirmDelete(item);
-                                  }
-                                },
-                                itemBuilder: (context) => const [
-                                  PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Ubah Nama'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'done',
-                                    child: Text('Tandai Selesai'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text(
-                                      'Hapus Daftar',
-                                      style: TextStyle(color: AppColors.danger),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          Text(
-                            'Dibuat: ${CurrencyFormatter.formatDate(createdAt)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 6,
-                              backgroundColor: AppColors.primaryLight,
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                AppColors.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '$bought dari $total barang dibeli',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              Text(
-                                CurrencyFormatter.formatRupiah(estimated),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+      floatingActionButton: widget.isReadOnly
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openAddOrEditItem(),
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Tambah Barang'),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showListFormDialog(),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Buat Daftar'),
+    );
+  }
+
+  Widget _buildStatusChip(String value, String label) {
+    final selected = _statusFilter == value;
+    return ChoiceChip(
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      selected: selected,
+      selectedColor: AppColors.primaryLight,
+      onSelected: (_) {
+        setState(() {
+          _statusFilter = value;
+        });
+      },
+    );
+  }
+}
+
+class _CostMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool alignEnd;
+
+  const _CostMetric({
+    required this.label,
+    required this.value,
+    this.alignEnd = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment:
+          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.primaryDark,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _DetailRow(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: AppColors.textSecondary)),
+          Text(
+            value,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ListNameDialog extends StatefulWidget {
-  final String initialName;
-  final bool isEdit;
+class _ActualPriceDialog extends StatefulWidget {
+  final String itemName;
+  final int initialPrice;
 
-  const _ListNameDialog({
-    required this.initialName,
-    required this.isEdit,
+  const _ActualPriceDialog({
+    required this.itemName,
+    required this.initialPrice,
   });
 
   @override
-  State<_ListNameDialog> createState() => _ListNameDialogState();
+  State<_ActualPriceDialog> createState() => _ActualPriceDialogState();
 }
 
-class _ListNameDialogState extends State<_ListNameDialog> {
+class _ActualPriceDialogState extends State<_ActualPriceDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.initialName);
+    _controller = TextEditingController(text: '${widget.initialPrice}');
   }
 
   @override
@@ -324,32 +549,45 @@ class _ListNameDialogState extends State<_ListNameDialog> {
 
   void _submit() {
     if (_formKey.currentState!.validate()) {
-      Navigator.pop(context, _controller.text.trim());
+      Navigator.pop(context, int.parse(_controller.text.trim()));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
-        widget.isEdit ? 'Ubah Nama Daftar' : 'Buat Daftar Belanja',
-      ),
+      title: const Text('Harga Aktual Satuan'),
       content: Form(
         key: _formKey,
-        child: TextFormField(
-          controller: _controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Nama Daftar Belanja',
-            hintText: 'Contoh: Belanja Mingguan',
-          ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return 'Nama daftar belanja tidak boleh kosong';
-            }
-            return null;
-          },
-          onFieldSubmitted: (_) => _submit(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Masukkan harga aktual per satuan untuk "${widget.itemName}":',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Harga Aktual (Rp)',
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Harga aktual wajib diisi';
+                }
+                final parsed = int.tryParse(value.trim());
+                if (parsed == null || parsed < 0) {
+                  return 'Harga tidak boleh negatif';
+                }
+                return null;
+              },
+              onFieldSubmitted: (_) => _submit(),
+            ),
+          ],
         ),
       ),
       actions: [
@@ -359,7 +597,7 @@ class _ListNameDialogState extends State<_ListNameDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Simpan'),
+          child: const Text('Tandai Dibeli'),
         ),
       ],
     );

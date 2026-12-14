@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:listku/screens/shopping_detail_screen.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
 import 'package:listku/widgets/empty_state.dart';
@@ -13,15 +14,14 @@ class ShoppingListsScreen extends StatefulWidget {
 class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
   bool _sortNewestFirst = true;
 
-  // Data contoh sementara sebelum dihubungkan ke SQLite
   final List<Map<String, dynamic>> _sampleLists = [
     {
       'id': 1,
       'name': 'Belanja Mingguan',
       'createdAt': DateTime.now(),
-      'boughtCount': 4,
-      'totalCount': 7,
-      'estimatedTotal': 155000,
+      'boughtCount': 2,
+      'totalCount': 3,
+      'estimatedTotal': 139000,
     },
     {
       'id': 2,
@@ -127,7 +127,7 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Daftar "${listItem['name']}" ditandai selesai (nanti otomatis masuk ke Riwayat).',
+          'Daftar "${listItem['name']}" ditandai selesai.',
         ),
       ),
     );
@@ -178,10 +178,12 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Halaman Detail "$name" akan kita buat di Tahap 5.3.',
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ShoppingDetailScreen(
+                            listName: name,
+                            createdAt: createdAt,
                           ),
                         ),
                       );
