@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:listku/providers/shopping_provider.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
+import 'package:listku/widgets/error_state.dart';
+import 'package:listku/widgets/list_form_dialog.dart';
 import 'package:listku/widgets/summary_card.dart';
+import 'package:provider/provider.dart';
 
 class DashboardScreen extends StatelessWidget {
   final VoidCallback onOpenListsTab;
@@ -19,39 +23,30 @@ class DashboardScreen extends StatelessWidget {
     return 'Selamat Malam!';
   }
 
+  Future<void> _createNewList(BuildContext context) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => const ListFormDialog(),
+    );
+    if (name == null || !context.mounted) return;
+
+    final success = await context.read<ShoppingProvider>().addShoppingList(name);
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Daftar "$name" berhasil dibuat.'
+              : 'Gagal membuat daftar belanja.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Data contoh sementara sebelum terhubung ke database SQLite (Tahap 6-8)
-    const int totalLists = 3;
-    const int totalItems = 14;
-    const int boughtItems = 6;
-    const int unboughtItems = 8;
-    const int totalEstimated = 285000;
-    const double progress = boughtItems / totalItems;
-
-    final recentLists = [
-      {
-        'name': 'Belanja Mingguan',
-        'date': DateTime.now(),
-        'bought': 4,
-        'total': 7,
-        'estimate': 155000,
-      },
-      {
-        'name': 'Belanja Kebutuhan Dapur',
-        'date': DateTime.now().subtract(const Duration(days: 1)),
-        'bought': 2,
-        'total': 4,
-        'estimate': 80000,
-      },
-      {
-        'name': 'Belanja Dadakan',
-        'date': DateTime.now().subtract(const Duration(days: 2)),
-        'bought': 0,
-        'total': 3,
-        'estimate': 50000,
-      },
-    ];
+    final provider = context.watch<ShoppingProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -74,7 +69,34 @@ class DashboardScreen extends StatelessWidget {
           ],
         ),
       ),
-      body: SingleChildScrollView(
+      body: _buildBody(context, provider),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, ShoppingProvider provider) {
+    if (provider.isLoading && provider.activeLists.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (provider.errorMessage != null && provider.activeLists.isEmpty) {
+      return ErrorState(
+        message: provider.errorMessage!,
+        onRetry: provider.loadData,
+      );
+    }
+
+    final totalLists = provider.totalActiveListsCount;
+    final totalItems = provider.totalActiveItemsCount;
+    final boughtItems = provider.boughtActiveItemsCount;
+    final unboughtItems = provider.unboughtActiveItemsCount;
+    final totalEstimated = provider.totalActiveEstimatedCost;
+    final double progress = totalItems == 0 ? 0 : boughtItems / totalItems;
+    final recentLists = provider.activeLists.take(3).toList();
+
+    return RefreshIndicator(
+      onRefresh: provider.loadData,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,7 +119,6 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Kartu Estimasi Total & Ringkasan Aktivitas
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
@@ -152,18 +173,19 @@ class DashboardScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: const LinearProgressIndicator(
+                    child: LinearProgressIndicator(
                       value: progress,
                       minHeight: 8,
-                      backgroundColor: Color(0xFF3E8E41),
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      backgroundColor: const Color(0xFF3E8E41),
+                      valueColor:
+                          const AlwaysStoppedAnimation<Color>(Colors.white),
                     ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: onOpenListsTab,
+                      onPressed: () => _createNewList(context),
                       icon: const Icon(Icons.add_circle_outline_rounded),
                       label: const Text('Buat Daftar Belanja Baru'),
                       style: FilledButton.styleFrom(
@@ -178,8 +200,7 @@ class DashboardScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // 4 Kartu Statistik Ringkas (2x2 responsif)
-            const Row(
+            Row(
               children: [
                 Expanded(
                   child: SummaryCard(
@@ -190,20 +211,20 @@ class DashboardScreen extends StatelessWidget {
                     iconBgColor: AppColors.primaryLight,
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: SummaryCard(
                     title: 'Total Barang',
                     value: '$totalItems',
                     icon: Icons.inventory_2_outlined,
-                    iconColor: Color(0xFF0284C7),
-                    iconBgColor: Color(0xFFE0F2FE),
+                    iconColor: const Color(0xFF0284C7),
+                    iconBgColor: const Color(0xFFE0F2FE),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            const Row(
+            Row(
               children: [
                 Expanded(
                   child: SummaryCard(
@@ -214,7 +235,7 @@ class DashboardScreen extends StatelessWidget {
                     iconBgColor: AppColors.primaryLight,
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: SummaryCard(
                     title: 'Belum Dibeli',
@@ -229,7 +250,6 @@ class DashboardScreen extends StatelessWidget {
 
             const SizedBox(height: 22),
 
-            // Bagian Daftar Belanja Terbaru
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -249,73 +269,107 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
-            ...recentLists.map((item) {
-              final String name = item['name'] as String;
-              final DateTime date = item['date'] as DateTime;
-              final int bought = item['bought'] as int;
-              final int total = item['total'] as int;
-              final int estimate = item['estimate'] as int;
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: onOpenListsTab,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.shopping_cart_outlined,
-                              color: AppColors.primary,
-                            ),
+            if (recentLists.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.receipt_long_outlined,
+                          size: 36,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Belum ada daftar belanja aktif.',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${CurrencyFormatter.formatDate(date)} • $bought/$total barang',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Tekan tombol "Buat Daftar Belanja Baru" di atas untuk memulai.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
                           ),
-                          Text(
-                            CurrencyFormatter.formatRupiah(estimate),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              );
-            }),
+              )
+            else
+              ...recentLists.map((list) {
+                final listId = list.id ?? 0;
+                final bought = provider.boughtCountForList(listId);
+                final total = provider.itemCountForList(listId);
+                final estimate = provider.estimatedTotalForList(listId);
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Card(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: onOpenListsTab,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.shopping_cart_outlined,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    list.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${CurrencyFormatter.formatDate(list.createdAt)} • $bought/$total barang',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              CurrencyFormatter.formatRupiah(estimate),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
           ],
         ),
       ),

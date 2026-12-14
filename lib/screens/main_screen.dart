@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:listku/providers/shopping_provider.dart';
 import 'package:listku/screens/dashboard_screen.dart';
 import 'package:listku/screens/history_screen.dart';
 import 'package:listku/screens/shopping_lists_screen.dart';
 import 'package:listku/widgets/custom_bottom_navigation.dart';
+import 'package:provider/provider.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -13,6 +15,15 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (!mounted) return;
+      context.read<ShoppingProvider>().loadData();
+    });
+  }
 
   void _onTabSelected(int index) {
     setState(() {
