@@ -202,24 +202,36 @@ class _ShoppingDetailScreenState extends State<ShoppingDetailScreen> {
   void _showItemDetailSheet(ShoppingItem item) {
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               item.name,
               style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             _DetailRow('Kategori', item.category),
             _DetailRow('Jumlah', '${item.formattedQuantity} ${item.unit}'),
             _DetailRow(
@@ -286,7 +298,7 @@ class _ShoppingDetailScreenState extends State<ShoppingDetailScreen> {
             IconButton(
               tooltip: 'Tandai Daftar Selesai',
               onPressed: () => _confirmCompleteList(currentList),
-              icon: const Icon(Icons.task_alt_rounded),
+              icon: const Icon(Icons.task_alt_rounded, color: AppColors.primary),
             ),
         ],
       ),
@@ -306,8 +318,6 @@ class _ShoppingDetailScreenState extends State<ShoppingDetailScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: () => _openAddOrEditItem(listId: listId),
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
               label: const Text('Tambah Barang'),
             ),
@@ -340,60 +350,80 @@ class _ShoppingDetailScreenState extends State<ShoppingDetailScreen> {
     return Column(
       children: [
         Container(
-          color: AppColors.surface,
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(bottom: BorderSide(color: AppColors.border)),
+          ),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
           child: Column(
             children: [
-              Card(
-                color: AppColors.primaryLight,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primaryDark, AppColors.primary],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: AppColors.softShadow,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _CostMetric(
-                            label: 'Total Estimasi',
-                            value: CurrencyFormatter.formatRupiah(
-                              totalEstimated,
-                            ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _CostMetric(
+                          label: 'Total Estimasi',
+                          value: CurrencyFormatter.formatRupiah(
+                            totalEstimated,
                           ),
-                          _CostMetric(
-                            label: 'Pengeluaran Aktual',
-                            value: CurrencyFormatter.formatRupiah(totalActual),
-                            alignEnd: true,
+                        ),
+                        _CostMetric(
+                          label: 'Pengeluaran Aktual',
+                          value: CurrencyFormatter.formatRupiah(totalActual),
+                          alignEnd: true,
+                        ),
+                      ],
+                    ),
+                    Divider(
+                      height: 20,
+                      color: Colors.white.withValues(alpha: 0.2),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                        ],
-                      ),
-                      const Divider(height: 18),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
+                          decoration: BoxDecoration(
+                            color: remaining < 0
+                                ? AppColors.danger
+                                : Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
                             'Sisa Anggaran: ${CurrencyFormatter.formatRupiah(remaining)}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: remaining < 0
-                                  ? AppColors.danger
-                                  : AppColors.primaryDark,
-                            ),
-                          ),
-                          Text(
-                            '$boughtCount dibeli • $unboughtCount belum',
                             style: const TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                        Text(
+                          '$boughtCount dibeli • $unboughtCount belum',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFD5EEDB),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -502,7 +532,7 @@ class _ShoppingDetailScreenState extends State<ShoppingDetailScreen> {
                   )
                 : ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
                     itemCount: filtered.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
@@ -560,15 +590,15 @@ class _CostMetric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: const TextStyle(fontSize: 12, color: Color(0xFFD5EEDB)),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryDark,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
           ),
         ),
       ],
@@ -585,7 +615,7 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -593,7 +623,7 @@ class _DetailRow extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
           ),

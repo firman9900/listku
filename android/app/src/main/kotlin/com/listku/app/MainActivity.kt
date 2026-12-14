@@ -1,4 +1,4 @@
-package com.example.listku
+package com.listku.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:listku/utils/app_colors.dart';
 
 class ListFormDialog extends StatefulWidget {
   final String initialName;
@@ -15,19 +16,44 @@ class ListFormDialog extends StatefulWidget {
 }
 
 class _ListFormDialogState extends State<ListFormDialog> {
+  static const List<String> _presetOptions = [
+    'Belanja Harian',
+    'Belanja Mingguan',
+    'Belanja Bulanan',
+  ];
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
+  String? _selectedPreset;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.initialName);
+    if (widget.isEdit) {
+      _controller = TextEditingController(text: widget.initialName);
+    } else {
+      final initial = widget.initialName.isNotEmpty
+          ? widget.initialName
+          : _presetOptions.first;
+      _controller = TextEditingController(text: initial);
+      _selectedPreset = _presetOptions.contains(initial) ? initial : null;
+    }
   }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  void _selectPreset(String option) {
+    setState(() {
+      _selectedPreset = option;
+      _controller.text = option;
+      _controller.selection = TextSelection.fromPosition(
+        TextPosition(offset: option.length),
+      );
+    });
   }
 
   void _submit() {
@@ -44,21 +70,81 @@ class _ListFormDialogState extends State<ListFormDialog> {
       ),
       content: Form(
         key: _formKey,
-        child: TextFormField(
-          controller: _controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Nama Daftar Belanja',
-            hintText: 'Contoh: Belanja Mingguan',
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!widget.isEdit) ...[
+                const Text(
+                  'Pilih kategori daftar:',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _presetOptions.map((option) {
+                    final isSelected = _selectedPreset == option;
+                    return ChoiceChip(
+                      label: Text(option),
+                      selected: isSelected,
+                      selectedColor: AppColors.primaryLight,
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
+                        color: isSelected
+                            ? AppColors.primaryDark
+                            : AppColors.textPrimary,
+                      ),
+                      onSelected: (_) => _selectPreset(option),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+              ],
+              TextFormField(
+                controller: _controller,
+                autofocus: widget.isEdit,
+                textCapitalization: TextCapitalization.words,
+                onChanged: (value) {
+                  final trimmed = value.trim();
+                  setState(() {
+                    _selectedPreset =
+                        _presetOptions.contains(trimmed) ? trimmed : null;
+                  });
+                },
+                decoration: InputDecoration(
+                  labelText: 'Nama Daftar Belanja',
+                  hintText: 'Contoh: Belanja Mingguan',
+                  suffixIcon: _controller.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Hapus teks',
+                          onPressed: () {
+                            _controller.clear();
+                            setState(() {
+                              _selectedPreset = null;
+                            });
+                          },
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                        )
+                      : null,
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Nama daftar belanja tidak boleh kosong';
+                  }
+                  return null;
+                },
+                onFieldSubmitted: (_) => _submit(),
+              ),
+            ],
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return 'Nama daftar belanja tidak boleh kosong';
-            }
-            return null;
-          },
-          onFieldSubmitted: (_) => _submit(),
         ),
       ),
       actions: [

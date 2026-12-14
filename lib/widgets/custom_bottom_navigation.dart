@@ -13,32 +13,52 @@ class CustomBottomNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: currentIndex,
-      onDestinationSelected: onTap,
-      backgroundColor: AppColors.surface,
-      indicatorColor: AppColors.primaryLight,
-      elevation: 2,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
-          label: 'Beranda',
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: const Border(
+          top: BorderSide(color: AppColors.border),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined),
-          selectedIcon: Icon(
-            Icons.receipt_long_rounded,
-            color: AppColors.primary,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F291A).withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
           ),
-          label: 'Daftar Belanja',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.history_outlined),
-          selectedIcon: Icon(Icons.history_rounded, color: AppColors.primary),
-          label: 'Riwayat',
-        ),
-      ],
+        ],
+      ),
+      child: NavigationBar(
+        selectedIndex: currentIndex,
+        onDestinationSelected: onTap,
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: AppColors.primaryLight,
+        elevation: 0,
+        height: 68,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined, color: AppColors.textSecondary),
+            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
+            label: 'Beranda',
+          ),
+          NavigationDestination(
+            icon: Icon(
+              Icons.receipt_long_outlined,
+              color: AppColors.textSecondary,
+            ),
+            selectedIcon: Icon(
+              Icons.receipt_long_rounded,
+              color: AppColors.primary,
+            ),
+            label: 'Daftar Belanja',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined, color: AppColors.textSecondary),
+            selectedIcon: Icon(Icons.history_rounded, color: AppColors.primary),
+            label: 'Riwayat',
+          ),
+        ],
+      ),
     );
   }
 }

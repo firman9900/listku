@@ -23,7 +23,7 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
   int _touchedIndex = -1;
 
   static const Map<String, Color> _categoryColors = {
-    'Makanan dan Minuman': Color(0xFF2E7D32),
+    'Makanan dan Minuman': Color(0xFF1F6E3D),
     'Kebutuhan Dapur': Color(0xFF0284C7),
     'Perlengkapan Mandi': Color(0xFFD97706),
     'Kebutuhan Rumah': Color(0xFF7C3AED),
@@ -52,9 +52,15 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
 
     final int chartTotal = entries.fold(0, (sum, entry) => sum + entry.value);
 
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.softShadow,
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -67,8 +73,8 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
                     Text(
                       'Grafik Pengeluaran',
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -84,31 +90,38 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: 11,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     '${widget.listCount} daftar',
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(12),
+                gradient: const LinearGradient(
+                  colors: [AppColors.primaryLight, Color(0xFFF1F9F4)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -117,14 +130,15 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
                     'Total Pengeluaran Aktual',
                     style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primaryDark,
                     ),
                   ),
                   Text(
                     CurrencyFormatter.formatRupiah(widget.totalSpent),
                     style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.primaryDark,
                     ),
                   ),
@@ -147,49 +161,74 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
                 ),
               ),
             ] else ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               SizedBox(
-                height: 190,
-                child: PieChart(
-                  PieChartData(
-                    pieTouchData: PieTouchData(
-                      touchCallback: (event, pieTouchResponse) {
-                        setState(() {
-                          if (!event.isInterestedForInteractions ||
-                              pieTouchResponse == null ||
-                              pieTouchResponse.touchedSection == null) {
-                            _touchedIndex = -1;
-                            return;
-                          }
-                          _touchedIndex = pieTouchResponse
-                              .touchedSection!.touchedSectionIndex;
-                        });
-                      },
-                    ),
-                    borderData: FlBorderData(show: false),
-                    sectionsSpace: 2,
-                    centerSpaceRadius: 36,
-                    sections: List.generate(entries.length, (index) {
-                      final entry = entries[index];
-                      final isTouched = index == _touchedIndex;
-                      final percentage = (entry.value / chartTotal) * 100;
-                      final color = _colorForCategory(entry.key, index);
-
-                      return PieChartSectionData(
-                        color: color,
-                        value: entry.value.toDouble(),
-                        title: percentage >= 8
-                            ? '${percentage.toStringAsFixed(0)}%'
-                            : '',
-                        radius: isTouched ? 58 : 48,
-                        titleStyle: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                height: 200,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        pieTouchData: PieTouchData(
+                          touchCallback: (event, pieTouchResponse) {
+                            setState(() {
+                              if (!event.isInterestedForInteractions ||
+                                  pieTouchResponse == null ||
+                                  pieTouchResponse.touchedSection == null) {
+                                _touchedIndex = -1;
+                                return;
+                              }
+                              _touchedIndex = pieTouchResponse
+                                  .touchedSection!.touchedSectionIndex;
+                            });
+                          },
                         ),
-                      );
-                    }),
-                  ),
+                        borderData: FlBorderData(show: false),
+                        sectionsSpace: 3,
+                        centerSpaceRadius: 42,
+                        sections: List.generate(entries.length, (index) {
+                          final entry = entries[index];
+                          final isTouched = index == _touchedIndex;
+                          final percentage = (entry.value / chartTotal) * 100;
+                          final color = _colorForCategory(entry.key, index);
+
+                          return PieChartSectionData(
+                            color: color,
+                            value: entry.value.toDouble(),
+                            title: percentage >= 8
+                                ? '${percentage.toStringAsFixed(0)}%'
+                                : '',
+                            radius: isTouched ? 58 : 48,
+                            titleStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${entries.length}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const Text(
+                          'Kategori',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 16),
@@ -202,20 +241,20 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+                    horizontal: 12,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
                     color: isTouched
-                        ? AppColors.primaryLight.withValues(alpha: 0.6)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
+                        ? AppColors.primaryLight.withValues(alpha: 0.7)
+                        : AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
                       Container(
-                        width: 12,
-                        height: 12,
+                        width: 11,
+                        height: 11,
                         decoration: BoxDecoration(
                           color: color,
                           shape: BoxShape.circle,
@@ -228,7 +267,7 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight:
-                                isTouched ? FontWeight.bold : FontWeight.w500,
+                                isTouched ? FontWeight.w700 : FontWeight.w600,
                             color: AppColors.textPrimary,
                           ),
                         ),
@@ -245,7 +284,7 @@ class _SpendingChartCardState extends State<SpendingChartCard> {
                         CurrencyFormatter.formatRupiah(entry.value),
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
                       ),

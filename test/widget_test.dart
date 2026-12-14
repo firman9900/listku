@@ -110,6 +110,37 @@ void main() {
     expect(provider.totalActiveListsCount, 1);
   });
 
+  testWidgets('ListFormDialog menyediakan opsi cepat Harian, Mingguan, Bulanan',
+      (WidgetTester tester) async {
+    final provider = ShoppingProvider(dbHelper: _WidgetFakeDb());
+    await provider.loadData();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ShoppingProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: DashboardScreen(onOpenListsTab: () {}),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buat Daftar Belanja Baru'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belanja Harian'), findsWidgets);
+    expect(find.text('Belanja Mingguan'), findsOneWidget);
+    expect(find.text('Belanja Bulanan'), findsOneWidget);
+
+    await tester.tap(find.text('Belanja Bulanan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belanja Bulanan'), findsOneWidget);
+    expect(provider.activeLists.first.name, 'Belanja Bulanan');
+  });
+
   testWidgets('ShoppingDetailScreen mendukung pencarian dan filter status',
       (WidgetTester tester) async {
     final provider = ShoppingProvider(dbHelper: _WidgetFakeDb());
