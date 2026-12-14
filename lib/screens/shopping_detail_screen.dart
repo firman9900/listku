@@ -480,10 +480,22 @@ class _ShoppingDetailScreenState extends State<ShoppingDetailScreen> {
                               : 'Coba ubah kata kunci pencarian atau filter.',
                           actionLabel: items.isEmpty && !isReadOnly
                               ? 'Tambah Barang'
-                              : null,
+                              : (items.isNotEmpty ? 'Reset Filter' : null),
+                          actionIcon: items.isEmpty
+                              ? Icons.add_rounded
+                              : Icons.refresh_rounded,
                           onAction: items.isEmpty && !isReadOnly
                               ? () => _openAddOrEditItem(listId: listId)
-                              : null,
+                              : (items.isNotEmpty
+                                  ? () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _searchQuery = '';
+                                        _selectedCategory = 'Semua';
+                                        _statusFilter = 'Semua';
+                                      });
+                                    }
+                                  : null),
                         ),
                       ),
                     ),

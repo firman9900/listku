@@ -6,6 +6,7 @@ import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
 import 'package:listku/widgets/empty_state.dart';
 import 'package:listku/widgets/error_state.dart';
+import 'package:listku/widgets/spending_chart_card.dart';
 import 'package:provider/provider.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -16,7 +17,48 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _periodFilter = 'Semua'; // Semua | 7 Hari | 30 Hari
   bool _sortNewestFirst = true;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<ShoppingList> _filterAndSort(List<ShoppingList> lists) {
+    final now = DateTime.now();
+    final filtered = lists.where((list) {
+      final matchesSearch = _searchQuery.isEmpty ||
+          list.name.toLowerCase().contains(_searchQuery.toLowerCase());
+
+      bool matchesPeriod = true;
+      if (_periodFilter == '7 Hari') {
+        matchesPeriod = now.difference(list.createdAt).inDays <= 7;
+      } else if (_periodFilter == '30 Hari') {
+        matchesPeriod = now.difference(list.createdAt).inDays <= 30;
+      }
+
+      return matchesSearch && matchesPeriod;
+    }).toList();
+
+    filtered.sort(
+      (a, b) => _sortNewestFirst
+          ? b.createdAt.compareTo(a.createdAt)
+          : a.createdAt.compareTo(b.createdAt),
+    );
+    return filtered;
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _periodFilter = 'Semua';
+    });
+  }
 
   Future<void> _confirmDeleteHistory(ShoppingList list) async {
     if (list.id == null) return;
@@ -61,10 +103,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ShoppingProvider>();
-    final sorted = List<ShoppingList>.from(provider.completedLists)
-      ..sort((a, b) => _sortNewestFirst
-          ? b.createdAt.compareTo(a.createdAt)
-          : a.createdAt.compareTo(b.createdAt));
+    final completed = provider.completedLists;
+    final filtered = _filterAndSort(completed);
 
     return Scaffold(
       appBar: AppBar(
@@ -81,139 +121,262 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ],
       ),
-      body: _buildBody(provider, sorted),
+      body: _buildBody(provider, completed, filtered),
     );
   }
 
-  Widget _buildBody(ShoppingProvider provider, List<ShoppingList> sorted) {
-    if (provider.isLoading && sorted.isEmpty) {
+  Widget _buildBody(
+    ShoppingProvider provider,
+    List<ShoppingList> allCompleted,
+    List<ShoppingList> filtered,
+  ) {
+    if (provider.isLoading && allCompleted.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (provider.errorMessage != null && sorted.isEmpty) {
+    if (provider.errorMessage != null && allCompleted.isEmpty) {
       return ErrorState(
         message: provider.errorMessage!,
         onRetry: provider.loadData,
       );
     }
 
-    if (sorted.isEmpty) {
-      return const EmptyState(
-        icon: Icons.history_rounded,
-        title: 'Belum Ada Riwayat Belanja',
-        subtitle:
-            'Daftar belanja yang kamu tandai selesai akan tersimpan di sini.',
+    if (allCompleted.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: provider.loadData,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: const EmptyState(
+                icon: Icons.history_rounded,
+                title: 'Belum Ada Riwayat Belanja',
+                subtitle:
+                    'Daftar belanja yang kamu tandai selesai akan tersimpan di sini beserta grafik pengeluarannya.',
+              ),
+            ),
+          ),
+        ),
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: provider.loadData,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: sorted.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final history = sorted[index];
-          final listId = history.id ?? 0;
-          final itemCount = provider.itemCountForList(listId);
-          final actualTotal = provider.actualTotalForList(listId);
+    final categoryTotals = provider.categorySpendingForLists(filtered);
+    final totalSpent = filtered.fold<int>(
+      0,
+      (sum, list) => sum + provider.actualTotalForList(list.id ?? 0),
+    );
 
-          return Card(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ShoppingDetailScreen(shoppingList: history),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+    return Column(
+      children: [
+        Container(
+          color: AppColors.surface,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            children: [
+              TextField(
+                controller: _searchController,
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value;
+                  });
+                },
+                decoration: InputDecoration(
+                  hintText: 'Cari riwayat belanja...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                            });
+                          },
+                          icon: const Icon(Icons.close_rounded),
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.task_alt_rounded,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            history.name,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${CurrencyFormatter.formatDate(history.createdAt)} • $itemCount barang',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          CurrencyFormatter.formatRupiah(actualTotal),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Selesai',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.success,
-                          ),
-                        ),
-                      ],
-                    ),
-                    PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'delete') {
-                          _confirmDeleteHistory(history);
-                        }
-                      },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text(
-                            'Hapus Riwayat',
-                            style: TextStyle(color: AppColors.danger),
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildPeriodChip('Semua', 'Semua Waktu'),
+                    const SizedBox(width: 8),
+                    _buildPeriodChip('7 Hari', '7 Hari Terakhir'),
+                    const SizedBox(width: 8),
+                    _buildPeriodChip('30 Hari', '30 Hari Terakhir'),
                   ],
                 ),
               ),
-            ),
-          );
-        },
-      ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: provider.loadData,
+            child: filtered.isEmpty
+                ? LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: EmptyState(
+                          icon: Icons.search_off_rounded,
+                          title: 'Riwayat Tidak Ditemukan',
+                          subtitle:
+                              'Tidak ada riwayat belanja yang cocok dengan pencarian atau periode yang dipilih.',
+                          actionLabel: 'Reset Filter',
+                          actionIcon: Icons.refresh_rounded,
+                          onAction: _resetFilters,
+                        ),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    itemCount: filtered.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: SpendingChartCard(
+                            categoryTotals: categoryTotals,
+                            totalSpent: totalSpent,
+                            listCount: filtered.length,
+                          ),
+                        );
+                      }
+
+                      final history = filtered[index - 1];
+                      final listId = history.id ?? 0;
+                      final itemCount = provider.itemCountForList(listId);
+                      final actualTotal = provider.actualTotalForList(listId);
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Card(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      ShoppingDetailScreen(shoppingList: history),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.task_alt_rounded,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          history.name,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${CurrencyFormatter.formatDate(history.createdAt)} • $itemCount barang',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        CurrencyFormatter.formatRupiah(
+                                          actualTotal,
+                                        ),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: AppColors.primaryDark,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      const Text(
+                                        'Selesai',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.success,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  PopupMenuButton<String>(
+                                    onSelected: (value) {
+                                      if (value == 'delete') {
+                                        _confirmDeleteHistory(history);
+                                      }
+                                    },
+                                    itemBuilder: (context) => const [
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text(
+                                          'Hapus Riwayat',
+                                          style:
+                                              TextStyle(color: AppColors.danger),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPeriodChip(String value, String label) {
+    final selected = _periodFilter == value;
+    return ChoiceChip(
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      selected: selected,
+      selectedColor: AppColors.primaryLight,
+      onSelected: (_) {
+        setState(() {
+          _periodFilter = value;
+        });
+      },
     );
   }
 }

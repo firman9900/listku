@@ -17,7 +17,15 @@ class ShoppingListsScreen extends StatefulWidget {
 }
 
 class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   bool _sortNewestFirst = true;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _showListFormDialog({ShoppingList? existing}) async {
     final result = await showDialog<String>(
@@ -111,8 +119,12 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ShoppingProvider>();
+    final allActive = provider.activeLists;
 
-    final lists = List<ShoppingList>.from(provider.activeLists)
+    final filteredLists = allActive.where((list) {
+      return _searchQuery.isEmpty ||
+          list.name.toLowerCase().contains(_searchQuery.toLowerCase());
+    }).toList()
       ..sort((a, b) => _sortNewestFirst
           ? b.createdAt.compareTo(a.createdAt)
           : a.createdAt.compareTo(b.createdAt));
@@ -132,7 +144,7 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
           ),
         ],
       ),
-      body: _buildBody(provider, lists),
+      body: _buildBody(provider, allActive, filteredLists),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showListFormDialog(),
         backgroundColor: AppColors.primary,
@@ -143,19 +155,23 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
     );
   }
 
-  Widget _buildBody(ShoppingProvider provider, List<ShoppingList> lists) {
-    if (provider.isLoading && lists.isEmpty) {
+  Widget _buildBody(
+    ShoppingProvider provider,
+    List<ShoppingList> allActive,
+    List<ShoppingList> lists,
+  ) {
+    if (provider.isLoading && allActive.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (provider.errorMessage != null && lists.isEmpty) {
+    if (provider.errorMessage != null && allActive.isEmpty) {
       return ErrorState(
         message: provider.errorMessage!,
         onRetry: provider.loadData,
       );
     }
 
-    if (lists.isEmpty) {
+    if (allActive.isEmpty) {
       return EmptyState(
         icon: Icons.receipt_long_outlined,
         title: 'Belum Ada Daftar Belanja',
@@ -166,125 +182,188 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: provider.loadData,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        itemCount: lists.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final list = lists[index];
-          final listId = list.id ?? 0;
-          final bought = provider.boughtCountForList(listId);
-          final total = provider.itemCountForList(listId);
-          final estimated = provider.estimatedTotalForList(listId);
-          final double progress = total == 0 ? 0 : bought / total;
-
-          return Card(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ShoppingDetailScreen(shoppingList: list),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            list.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'edit') {
-                              _showListFormDialog(existing: list);
-                            } else if (value == 'done') {
-                              _markAsDone(list);
-                            } else if (value == 'delete') {
-                              _confirmDelete(list);
-                            }
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Ubah Nama'),
-                            ),
-                            PopupMenuItem(
-                              value: 'done',
-                              child: Text('Tandai Selesai'),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text(
-                                'Hapus Daftar',
-                                style: TextStyle(color: AppColors.danger),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    Text(
-                      'Dibuat: ${CurrencyFormatter.formatDate(list.createdAt)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 6,
-                        backgroundColor: AppColors.primaryLight,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '$bought dari $total barang dibeli',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        Text(
-                          CurrencyFormatter.formatRupiah(estimated),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+    return Column(
+      children: [
+        Container(
+          color: AppColors.surface,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) {
+              setState(() {
+                _searchQuery = value;
+              });
+            },
+            decoration: InputDecoration(
+              hintText: 'Cari nama daftar belanja...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                        });
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    )
+                  : null,
             ),
-          );
-        },
-      ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: provider.loadData,
+            child: lists.isEmpty
+                ? LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: EmptyState(
+                          icon: Icons.search_off_rounded,
+                          title: 'Daftar Tidak Ditemukan',
+                          subtitle:
+                              'Tidak ada daftar belanja aktif dengan nama "$_searchQuery".',
+                          actionLabel: 'Reset Pencarian',
+                          actionIcon: Icons.refresh_rounded,
+                          onAction: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                            });
+                          },
+                        ),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                    itemCount: lists.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final list = lists[index];
+                      final listId = list.id ?? 0;
+                      final bought = provider.boughtCountForList(listId);
+                      final total = provider.itemCountForList(listId);
+                      final estimated = provider.estimatedTotalForList(listId);
+                      final double progress = total == 0 ? 0 : bought / total;
+
+                      return Card(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ShoppingDetailScreen(shoppingList: list),
+                              ),
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        list.name,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    PopupMenuButton<String>(
+                                      onSelected: (value) {
+                                        if (value == 'edit') {
+                                          _showListFormDialog(existing: list);
+                                        } else if (value == 'done') {
+                                          _markAsDone(list);
+                                        } else if (value == 'delete') {
+                                          _confirmDelete(list);
+                                        }
+                                      },
+                                      itemBuilder: (context) => const [
+                                        PopupMenuItem(
+                                          value: 'edit',
+                                          child: Text('Ubah Nama'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'done',
+                                          child: Text('Tandai Selesai'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'delete',
+                                          child: Text(
+                                            'Hapus Daftar',
+                                            style: TextStyle(
+                                                color: AppColors.danger),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  'Dibuat: ${CurrencyFormatter.formatDate(list.createdAt)}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: LinearProgressIndicator(
+                                    value: progress,
+                                    minHeight: 6,
+                                    backgroundColor: AppColors.primaryLight,
+                                    valueColor:
+                                        const AlwaysStoppedAnimation<Color>(
+                                      AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      '$bought dari $total barang dibeli',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      CurrencyFormatter.formatRupiah(estimated),
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.primaryDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -68,20 +68,23 @@ class ShoppingProvider extends ChangeNotifier {
       .where((item) => item.isBought)
       .fold(0, (sum, item) => sum + item.actualSubtotal);
 
-  Map<String, int> categorySpendingForCompletedLists() {
-    final completedIds = completedLists
+  Map<String, int> categorySpendingForLists(Iterable<ShoppingList> lists) {
+    final ids = lists
         .where((list) => list.id != null)
         .map((list) => list.id!)
         .toSet();
     final Map<String, int> summary = {};
     for (final item in _allItems) {
-      if (completedIds.contains(item.listId) && item.isBought) {
+      if (ids.contains(item.listId) && item.isBought) {
         summary[item.category] =
             (summary[item.category] ?? 0) + item.actualSubtotal;
       }
     }
     return summary;
   }
+
+  Map<String, int> categorySpendingForCompletedLists() =>
+      categorySpendingForLists(completedLists);
 
   void clearError() {
     _errorMessage = null;
