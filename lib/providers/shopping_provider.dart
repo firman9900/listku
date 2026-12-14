@@ -49,6 +49,13 @@ class ShoppingProvider extends ChangeNotifier {
     return _allItems.where((item) => item.listId == listId).toList();
   }
 
+  ShoppingList? getListById(int listId) {
+    for (final list in _lists) {
+      if (list.id == listId) return list;
+    }
+    return null;
+  }
+
   int itemCountForList(int listId) => itemsForList(listId).length;
 
   int boughtCountForList(int listId) =>

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:listku/models/shopping_item.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
-import 'package:listku/utils/app_constants.dart';
 
 class ShoppingItemCard extends StatelessWidget {
-  final Map<String, dynamic> item;
+  final ShoppingItem item;
   final bool isReadOnly;
   final VoidCallback? onTap;
   final VoidCallback? onToggleBought;
@@ -23,16 +23,7 @@ class ShoppingItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String name = item['name'] as String;
-    final String category = item['category'] as String;
-    final double quantity = (item['quantity'] as num).toDouble();
-    final String unit = item['unit'] as String;
-    final int estimatedPrice = item['estimatedPrice'] as int;
-    final int actualPrice = item['actualPrice'] as int;
-    final bool isBought = item['isBought'] as bool;
-
-    final int estimatedSubtotal = (quantity * estimatedPrice).round();
-    final int actualSubtotal = (quantity * actualPrice).round();
+    final bool isBought = item.isBought;
 
     return Card(
       child: InkWell(
@@ -60,7 +51,7 @@ class ShoppingItemCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            name,
+                            item.name,
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
@@ -116,7 +107,7 @@ class ShoppingItemCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            category,
+                            item.category,
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
@@ -125,7 +116,7 @@ class ShoppingItemCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${AppConstants.formatQuantity(quantity)} $unit',
+                          '${item.formattedQuantity} ${item.unit}',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -139,7 +130,7 @@ class ShoppingItemCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Estimasi: ${CurrencyFormatter.formatRupiah(estimatedSubtotal)}',
+                          'Estimasi: ${CurrencyFormatter.formatRupiah(item.estimatedSubtotal)}',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -147,7 +138,7 @@ class ShoppingItemCard extends StatelessWidget {
                         ),
                         if (isBought)
                           Text(
-                            'Aktual: ${CurrencyFormatter.formatRupiah(actualSubtotal)}',
+                            'Aktual: ${CurrencyFormatter.formatRupiah(item.actualSubtotal)}',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,

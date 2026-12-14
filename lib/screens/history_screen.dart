@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:listku/models/shopping_list.dart';
+import 'package:listku/providers/shopping_provider.dart';
 import 'package:listku/screens/shopping_detail_screen.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
 import 'package:listku/widgets/empty_state.dart';
+import 'package:listku/widgets/error_state.dart';
+import 'package:provider/provider.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -14,65 +18,53 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   bool _sortNewestFirst = true;
 
-  final List<Map<String, dynamic>> _sampleHistory = [
-    {
-      'name': 'Belanja Bulanan November',
-      'date': DateTime.now().subtract(const Duration(days: 5)),
-      'itemCount': 2,
-      'actualTotal': 115000,
-      'items': [
-        {
-          'id': 101,
-          'name': 'Gula Pasir 1 Kg',
-          'category': 'Kebutuhan Dapur',
-          'quantity': 2.0,
-          'unit': 'Kg',
-          'estimatedPrice': 17000,
-          'actualPrice': 17500,
-          'isBought': true,
-        },
-        {
-          'id': 102,
-          'name': 'Deterjen Cair',
-          'category': 'Kebutuhan Rumah',
-          'quantity': 2.0,
-          'unit': 'Botol',
-          'estimatedPrice': 42000,
-          'actualPrice': 40000,
-          'isBought': true,
-        },
-      ],
-    },
-    {
-      'name': 'Belanja Kebutuhan Kos',
-      'date': DateTime.now().subtract(const Duration(days: 12)),
-      'itemCount': 1,
-      'actualTotal': 35000,
-      'items': [
-        {
-          'id': 103,
-          'name': 'Air Mineral Galon',
-          'category': 'Makanan dan Minuman',
-          'quantity': 1.0,
-          'unit': 'Botol',
-          'estimatedPrice': 35000,
-          'actualPrice': 35000,
-          'isBought': true,
-        },
-      ],
-    },
-  ];
+  Future<void> _confirmDeleteHistory(ShoppingList list) async {
+    if (list.id == null) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Riwayat Belanja?'),
+        content: Text(
+          'Riwayat "${list.name}" beserta seluruh barang di dalamnya akan dihapus permanen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+    final provider = context.read<ShoppingProvider>();
+    final ok = await provider.deleteShoppingList(list.id!);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Riwayat "${list.name}" dihapus.'
+              : (provider.errorMessage ?? 'Gagal menghapus riwayat.'),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final sorted = List<Map<String, dynamic>>.from(_sampleHistory)
-      ..sort((a, b) {
-        final dateA = a['date'] as DateTime;
-        final dateB = b['date'] as DateTime;
-        return _sortNewestFirst
-            ? dateB.compareTo(dateA)
-            : dateA.compareTo(dateB);
-      });
+    final provider = context.watch<ShoppingProvider>();
+    final sorted = List<ShoppingList>.from(provider.completedLists)
+      ..sort((a, b) => _sortNewestFirst
+          ? b.createdAt.compareTo(a.createdAt)
+          : a.createdAt.compareTo(b.createdAt));
 
     return Scaffold(
       appBar: AppBar(
@@ -89,110 +81,139 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ],
       ),
-      body: sorted.isEmpty
-          ? const EmptyState(
-              icon: Icons.history_rounded,
-              title: 'Belum Ada Riwayat Belanja',
-              subtitle:
-                  'Daftar belanja yang kamu tandai selesai akan tersimpan di sini.',
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: sorted.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final history = sorted[index];
-                final name = history['name'] as String;
-                final date = history['date'] as DateTime;
-                final itemCount = history['itemCount'] as int;
-                final actualTotal = history['actualTotal'] as int;
-                final items =
-                    history['items'] as List<Map<String, dynamic>>;
+      body: _buildBody(provider, sorted),
+    );
+  }
 
-                return Card(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ShoppingDetailScreen(
-                            listName: name,
-                            createdAt: date,
-                            isReadOnly: true,
-                            initialItems: items,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
+  Widget _buildBody(ShoppingProvider provider, List<ShoppingList> sorted) {
+    if (provider.isLoading && sorted.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (provider.errorMessage != null && sorted.isEmpty) {
+      return ErrorState(
+        message: provider.errorMessage!,
+        onRetry: provider.loadData,
+      );
+    }
+
+    if (sorted.isEmpty) {
+      return const EmptyState(
+        icon: Icons.history_rounded,
+        title: 'Belum Ada Riwayat Belanja',
+        subtitle:
+            'Daftar belanja yang kamu tandai selesai akan tersimpan di sini.',
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: provider.loadData,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: sorted.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final history = sorted[index];
+          final listId = history.id ?? 0;
+          final itemCount = provider.itemCountForList(listId);
+          final actualTotal = provider.actualTotalForList(listId);
+
+          return Card(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ShoppingDetailScreen(shoppingList: history),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.task_alt_rounded,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.task_alt_rounded,
-                              color: AppColors.primary,
+                          Text(
+                            history.name,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${CurrencyFormatter.formatDate(date)} • $itemCount barang',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
+                          const SizedBox(height: 4),
+                          Text(
+                            '${CurrencyFormatter.formatDate(history.createdAt)} • $itemCount barang',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
                             ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                CurrencyFormatter.formatRupiah(actualTotal),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'Selesai',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.success,
-                                ),
-                              ),
-                            ],
                           ),
                         ],
                       ),
                     ),
-                  ),
-                );
-              },
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          CurrencyFormatter.formatRupiah(actualTotal),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Selesai',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ],
+                    ),
+                    PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'delete') {
+                          _confirmDeleteHistory(history);
+                        }
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Hapus Riwayat',
+                            style: TextStyle(color: AppColors.danger),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
+          );
+        },
+      ),
     );
   }
 }

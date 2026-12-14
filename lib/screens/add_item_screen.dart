@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:listku/models/shopping_item.dart';
+import 'package:listku/providers/shopping_provider.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
 import 'package:listku/utils/app_constants.dart';
+import 'package:provider/provider.dart';
 
 class AddItemScreen extends StatefulWidget {
-  final Map<String, dynamic>? initialItem;
+  final int listId;
+  final ShoppingItem? initialItem;
 
-  const AddItemScreen({super.key, this.initialItem});
+  const AddItemScreen({
+    super.key,
+    required this.listId,
+    this.initialItem,
+  });
 
   @override
   State<AddItemScreen> createState() => _AddItemScreenState();
@@ -21,6 +29,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   String? _selectedCategory;
   String _selectedUnit = AppConstants.units.first;
+  bool _isSaving = false;
 
   bool get _isEdit => widget.initialItem != null;
 
@@ -29,21 +38,16 @@ class _AddItemScreenState extends State<AddItemScreen> {
     super.initState();
     final existing = widget.initialItem;
     _nameController = TextEditingController(
-      text: existing != null ? existing['name'] as String : '',
+      text: existing?.name ?? '',
     );
     _quantityController = TextEditingController(
-      text: existing != null
-          ? AppConstants.formatQuantity((existing['quantity'] as num).toDouble())
-          : '1',
+      text: existing != null ? existing.formattedQuantity : '1',
     );
     _priceController = TextEditingController(
-      text: existing != null ? '${existing['estimatedPrice']}' : '',
+      text: existing != null ? '${existing.estimatedPrice}' : '',
     );
-    _selectedCategory =
-        existing != null ? existing['category'] as String : null;
-    _selectedUnit = existing != null
-        ? existing['unit'] as String
-        : AppConstants.units.first;
+    _selectedCategory = existing?.category;
+    _selectedUnit = existing?.unit ?? AppConstants.units.first;
   }
 
   @override
@@ -62,28 +66,55 @@ class _AddItemScreenState extends State<AddItemScreen> {
     return (qty * price).round();
   }
 
-  void _saveItem() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _saveItem() async {
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSaving = true;
+    });
 
     final quantity =
         double.parse(_quantityController.text.trim().replaceAll(',', '.'));
     final estimatedPrice = int.parse(_priceController.text.trim());
     final existing = widget.initialItem;
+    final provider = context.read<ShoppingProvider>();
 
-    final result = <String, dynamic>{
-      'id': existing != null
-          ? existing['id']
-          : DateTime.now().millisecondsSinceEpoch,
-      'name': _nameController.text.trim(),
-      'category': _selectedCategory!,
-      'quantity': quantity,
-      'unit': _selectedUnit,
-      'estimatedPrice': estimatedPrice,
-      'actualPrice': existing != null ? existing['actualPrice'] : 0,
-      'isBought': existing != null ? existing['isBought'] : false,
-    };
+    final bool success;
+    if (existing != null) {
+      final updated = existing.copyWith(
+        name: _nameController.text.trim(),
+        category: _selectedCategory!,
+        quantity: quantity,
+        unit: _selectedUnit,
+        estimatedPrice: estimatedPrice,
+      );
+      success = await provider.updateShoppingItem(updated);
+    } else {
+      final newItem = ShoppingItem(
+        listId: widget.listId,
+        name: _nameController.text.trim(),
+        category: _selectedCategory!,
+        quantity: quantity,
+        unit: _selectedUnit,
+        estimatedPrice: estimatedPrice,
+      );
+      success = await provider.addShoppingItem(newItem);
+    }
 
-    Navigator.pop(context, result);
+    if (!mounted) return;
+    setState(() {
+      _isSaving = false;
+    });
+
+    if (success) {
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(provider.errorMessage ?? 'Gagal menyimpan barang.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -256,9 +287,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
               const SizedBox(height: 24),
 
               FilledButton.icon(
-                onPressed: _saveItem,
-                icon: const Icon(Icons.save_rounded),
-                label: Text(_isEdit ? 'Simpan Perubahan' : 'Tambahkan Barang'),
+                onPressed: _isSaving ? null : _saveItem,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.save_rounded),
+                label: Text(
+                  _isSaving
+                      ? 'Menyimpan...'
+                      : (_isEdit ? 'Simpan Perubahan' : 'Tambahkan Barang'),
+                ),
               ),
             ],
           ),

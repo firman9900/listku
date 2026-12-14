@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:listku/providers/shopping_provider.dart';
+import 'package:listku/screens/shopping_detail_screen.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
 import 'package:listku/widgets/error_state.dart';
@@ -30,7 +31,8 @@ class DashboardScreen extends StatelessWidget {
     );
     if (name == null || !context.mounted) return;
 
-    final success = await context.read<ShoppingProvider>().addShoppingList(name);
+    final provider = context.read<ShoppingProvider>();
+    final success = await provider.addShoppingList(name);
     if (!context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -38,7 +40,7 @@ class DashboardScreen extends StatelessWidget {
         content: Text(
           success
               ? 'Daftar "$name" berhasil dibuat.'
-              : 'Gagal membuat daftar belanja.',
+              : (provider.errorMessage ?? 'Gagal membuat daftar belanja.'),
         ),
       ),
     );
@@ -315,7 +317,15 @@ class DashboardScreen extends StatelessWidget {
                   child: Card(
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      onTap: onOpenListsTab,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ShoppingDetailScreen(shoppingList: list),
+                          ),
+                        );
+                      },
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(

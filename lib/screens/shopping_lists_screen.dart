@@ -187,10 +187,7 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ShoppingDetailScreen(
-                      listName: list.name,
-                      createdAt: list.createdAt,
-                    ),
+                    builder: (_) => ShoppingDetailScreen(shoppingList: list),
                   ),
                 );
               },

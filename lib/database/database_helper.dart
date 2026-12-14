@@ -123,7 +123,7 @@ class DatabaseHelper {
 
   Future<List<Map<String, dynamic>>> getAllItems() async {
     final db = await database;
-    return db.query(tableItems);
+    return db.query(tableItems, orderBy: 'id DESC');
   }
 
   Future<int> updateItem(int id, Map<String, dynamic> row) async {
