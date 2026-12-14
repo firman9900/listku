@@ -3,25 +3,49 @@ import 'package:listku/providers/shopping_provider.dart';
 import 'package:listku/screens/shopping_detail_screen.dart';
 import 'package:listku/services/currency_formatter.dart';
 import 'package:listku/utils/app_colors.dart';
+import 'package:listku/widgets/dashboard_sky_background.dart';
 import 'package:listku/widgets/error_state.dart';
 import 'package:listku/widgets/list_form_dialog.dart';
 import 'package:listku/widgets/summary_card.dart';
 import 'package:provider/provider.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   final VoidCallback onOpenListsTab;
+  final DateTime? currentTime;
 
   const DashboardScreen({
     super.key,
     required this.onOpenListsTab,
+    this.currentTime,
   });
 
-  String _getGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 11) return 'Selamat Pagi!';
-    if (hour < 15) return 'Selamat Siang!';
-    if (hour < 18) return 'Selamat Sore!';
-    return 'Selamat Malam!';
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  TimeAtmosphere? _previewOverride;
+
+  TimeAtmosphere get _currentAtmosphere {
+    if (_previewOverride != null) return _previewOverride!;
+    final now = widget.currentTime ?? DateTime.now();
+    return TimeAtmosphere.fromHour(now.hour);
+  }
+
+  void _cycleAtmospherePreview() {
+    setState(() {
+      if (_previewOverride == null) {
+        _previewOverride = _currentAtmosphere == TimeAtmosphere.night
+            ? TimeAtmosphere.day
+            : TimeAtmosphere.night;
+      } else if (_previewOverride == TimeAtmosphere.day) {
+        _previewOverride = TimeAtmosphere.evening;
+      } else if (_previewOverride == TimeAtmosphere.evening) {
+        _previewOverride = TimeAtmosphere.night;
+      } else {
+        _previewOverride = null;
+      }
+    });
   }
 
   Future<void> _createNewList(BuildContext context) async {
@@ -49,6 +73,7 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ShoppingProvider>();
+    final atmosphere = _currentAtmosphere;
 
     return Scaffold(
       appBar: AppBar(
@@ -93,7 +118,9 @@ class DashboardScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    CurrencyFormatter.formatDate(DateTime.now()),
+                    CurrencyFormatter.formatDate(
+                      widget.currentTime ?? DateTime.now(),
+                    ),
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -106,11 +133,15 @@ class DashboardScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: _buildBody(context, provider),
+      body: _buildBody(context, provider, atmosphere),
     );
   }
 
-  Widget _buildBody(BuildContext context, ShoppingProvider provider) {
+  Widget _buildBody(
+    BuildContext context,
+    ShoppingProvider provider,
+    TimeAtmosphere atmosphere,
+  ) {
     if (provider.isLoading && provider.activeLists.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -139,14 +170,62 @@ class DashboardScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _getGreeting(),
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-                letterSpacing: -0.4,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    atmosphere.greeting,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: 'Ketuk untuk pratinjau suasana siang/malam',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _cycleAtmospherePreview,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: atmosphere.badgeBackground,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color:
+                              atmosphere.badgeForeground.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            atmosphere.icon,
+                            size: 15,
+                            color: atmosphere.badgeForeground,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            atmosphere.label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: atmosphere.badgeForeground,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             const Text(
@@ -158,51 +237,28 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 18),
 
-            Container(
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 350),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: AppColors.heroShadow,
+                boxShadow: atmosphere.cardShadow,
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(24),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 350),
                   width: double.infinity,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [
-                        AppColors.primaryDark,
-                        AppColors.primary,
-                        Color(0xFF28894B),
-                      ],
+                      colors: atmosphere.skyGradient,
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                   ),
                   child: Stack(
                     children: [
-                      Positioned(
-                        top: -35,
-                        right: -25,
-                        child: Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: -45,
-                        left: -20,
-                        child: Container(
-                          width: 120,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.05),
-                          ),
-                        ),
+                      Positioned.fill(
+                        child: DashboardSkyBackground(atmosphere: atmosphere),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(20),
@@ -378,7 +434,7 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: onOpenListsTab,
+                  onPressed: widget.onOpenListsTab,
                   icon: const Text(
                     'Lihat Semua',
                     style: TextStyle(fontWeight: FontWeight.w600),

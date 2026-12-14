@@ -10,6 +10,7 @@ import 'package:listku/providers/shopping_provider.dart';
 import 'package:listku/screens/dashboard_screen.dart';
 import 'package:listku/screens/shopping_detail_screen.dart';
 import 'package:listku/utils/app_theme.dart';
+import 'package:listku/widgets/dashboard_sky_background.dart';
 import 'package:listku/widgets/spending_chart_card.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -220,5 +221,34 @@ void main() {
     expect(find.text('Makanan dan Minuman'), findsOneWidget);
     expect(find.text('75.0%'), findsOneWidget);
     expect(find.text('Rp 100.000'), findsOneWidget);
+  });
+
+  testWidgets('DashboardScreen menampilkan suasana siang dan malam sesuai jam',
+      (WidgetTester tester) async {
+    final provider = ShoppingProvider(dbHelper: _WidgetFakeDb());
+    await provider.loadData();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ShoppingProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: DashboardScreen(
+            onOpenListsTab: () {},
+            currentTime: DateTime(2026, 12, 14, 12, 30),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Selamat Siang!'), findsOneWidget);
+    expect(find.text('Suasana Siang'), findsOneWidget);
+    expect(find.byType(DashboardSkyBackground), findsOneWidget);
+
+    await tester.tap(find.text('Suasana Siang'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Selamat Malam!'), findsOneWidget);
+    expect(find.text('Suasana Malam'), findsOneWidget);
   });
 }
