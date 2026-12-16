@@ -50,7 +50,18 @@ class CustomBottomNavigation extends StatelessWidget {
               Icons.receipt_long_rounded,
               color: AppColors.primary,
             ),
-            label: 'Daftar Belanja',
+            label: 'Daftar',
+          ),
+          NavigationDestination(
+            icon: Icon(
+              Icons.pie_chart_outline_rounded,
+              color: AppColors.textSecondary,
+            ),
+            selectedIcon: Icon(
+              Icons.pie_chart_rounded,
+              color: AppColors.primary,
+            ),
+            label: 'Statistik',
           ),
           NavigationDestination(
             icon: Icon(Icons.history_outlined, color: AppColors.textSecondary),

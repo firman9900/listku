@@ -47,6 +47,22 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen> {
     }
 
     if (!mounted) return;
+    if (existing == null && success && provider.activeLists.isNotEmpty) {
+      final createdList = provider.activeLists.first;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Daftar "$result" dibuat. Silakan tambah barang.'),
+        ),
+      );
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ShoppingDetailScreen(shoppingList: createdList),
+        ),
+      );
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

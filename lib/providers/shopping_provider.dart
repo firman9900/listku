@@ -17,6 +17,8 @@ class ShoppingProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  List<ShoppingList> get allLists => List.unmodifiable(_lists);
+
   List<ShoppingList> get activeLists =>
       _lists.where((list) => !list.isCompleted).toList();
 
@@ -67,6 +69,26 @@ class ShoppingProvider extends ChangeNotifier {
   int actualTotalForList(int listId) => itemsForList(listId)
       .where((item) => item.isBought)
       .fold(0, (sum, item) => sum + item.actualSubtotal);
+
+  int estimatedTotalForBoughtItems(Iterable<ShoppingList> lists) {
+    final ids = lists
+        .where((list) => list.id != null)
+        .map((list) => list.id!)
+        .toSet();
+    return _allItems
+        .where((item) => ids.contains(item.listId) && item.isBought)
+        .fold(0, (sum, item) => sum + item.estimatedSubtotal);
+  }
+
+  int actualTotalForLists(Iterable<ShoppingList> lists) {
+    final ids = lists
+        .where((list) => list.id != null)
+        .map((list) => list.id!)
+        .toSet();
+    return _allItems
+        .where((item) => ids.contains(item.listId) && item.isBought)
+        .fold(0, (sum, item) => sum + item.actualSubtotal);
+  }
 
   Map<String, int> categorySpendingForLists(Iterable<ShoppingList> lists) {
     final ids = lists

@@ -26,9 +26,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _quantityController;
   late final TextEditingController _priceController;
+  final FocusNode _nameFocusNode = FocusNode();
 
-  String? _selectedCategory;
-  String _selectedUnit = AppConstants.units.first;
+  late String _selectedCategory;
+  late String _selectedUnit;
   bool _isSaving = false;
 
   bool get _isEdit => widget.initialItem != null;
@@ -44,9 +45,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
       text: existing != null ? existing.formattedQuantity : '1',
     );
     _priceController = TextEditingController(
-      text: existing != null ? '${existing.estimatedPrice}' : '',
+      text: existing != null && existing.estimatedPrice > 0
+          ? '${existing.estimatedPrice}'
+          : '',
     );
-    _selectedCategory = existing?.category;
+    _selectedCategory = existing?.category ?? AppConstants.categories.first;
     _selectedUnit = existing?.unit ?? AppConstants.units.first;
   }
 
@@ -55,6 +58,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     _nameController.dispose();
     _quantityController.dispose();
     _priceController.dispose();
+    _nameFocusNode.dispose();
     super.dispose();
   }
 
@@ -66,7 +70,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     return (qty * price).round();
   }
 
-  Future<void> _saveItem() async {
+  Future<void> _saveItem({bool addAnother = false}) async {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -75,15 +79,17 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
     final quantity =
         double.parse(_quantityController.text.trim().replaceAll(',', '.'));
-    final estimatedPrice = int.parse(_priceController.text.trim());
+    final priceText = _priceController.text.trim();
+    final estimatedPrice = priceText.isEmpty ? 0 : int.parse(priceText);
+    final itemName = _nameController.text.trim();
     final existing = widget.initialItem;
     final provider = context.read<ShoppingProvider>();
 
     final bool success;
     if (existing != null) {
       final updated = existing.copyWith(
-        name: _nameController.text.trim(),
-        category: _selectedCategory!,
+        name: itemName,
+        category: _selectedCategory,
         quantity: quantity,
         unit: _selectedUnit,
         estimatedPrice: estimatedPrice,
@@ -92,8 +98,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
     } else {
       final newItem = ShoppingItem(
         listId: widget.listId,
-        name: _nameController.text.trim(),
-        category: _selectedCategory!,
+        name: itemName,
+        category: _selectedCategory,
         quantity: quantity,
         unit: _selectedUnit,
         estimatedPrice: estimatedPrice,
@@ -106,14 +112,27 @@ class _AddItemScreenState extends State<AddItemScreen> {
       _isSaving = false;
     });
 
-    if (success) {
-      Navigator.pop(context, true);
-    } else {
+    if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(provider.errorMessage ?? 'Gagal menyimpan barang.'),
         ),
       );
+      return;
+    }
+
+    if (addAnother) {
+      _nameController.clear();
+      _quantityController.text = '1';
+      _priceController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('"$itemName" ditambahkan. Silakan isi barang berikutnya.'),
+        ),
+      );
+      _nameFocusNode.requestFocus();
+    } else {
+      Navigator.pop(context, true);
     }
   }
 
@@ -132,6 +151,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
             children: [
               TextFormField(
                 controller: _nameController,
+                focusNode: _nameFocusNode,
+                autofocus: !_isEdit,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Nama Barang *',
@@ -150,10 +171,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
               DropdownButtonFormField<String>(
                 initialValue: _selectedCategory,
                 decoration: const InputDecoration(
-                  labelText: 'Kategori Belanja *',
+                  labelText: 'Kategori Belanja',
                   prefixIcon: Icon(Icons.category_outlined),
                 ),
-                hint: const Text('Pilih kategori'),
                 items: AppConstants.categories
                     .map(
                       (cat) => DropdownMenuItem(
@@ -163,15 +183,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     )
                     .toList(),
                 onChanged: (value) {
-                  setState(() {
-                    _selectedCategory = value;
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Kategori wajib dipilih';
+                  if (value != null) {
+                    setState(() {
+                      _selectedCategory = value;
+                    });
                   }
-                  return null;
                 },
               ),
               const SizedBox(height: 16),
@@ -210,7 +226,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     child: DropdownButtonFormField<String>(
                       initialValue: _selectedUnit,
                       decoration: const InputDecoration(
-                        labelText: 'Satuan *',
+                        labelText: 'Satuan',
                       ),
                       items: AppConstants.units
                           .map(
@@ -238,13 +254,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
-                  labelText: 'Estimasi Harga Satuan (Rp) *',
-                  hintText: 'Contoh: 15000',
+                  labelText: 'Estimasi Harga Satuan (Rp, opsional)',
+                  hintText: 'Kosongkan jika belum tahu harga',
                   prefixIcon: Icon(Icons.payments_outlined),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return 'Harga estimasi wajib diisi';
+                    return null;
                   }
                   final parsed = int.tryParse(value.trim());
                   if (parsed == null || parsed < 0) {
@@ -287,7 +303,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
               const SizedBox(height: 24),
 
               FilledButton.icon(
-                onPressed: _isSaving ? null : _saveItem,
+                onPressed: _isSaving ? null : () => _saveItem(),
                 icon: _isSaving
                     ? const SizedBox(
                         width: 18,
@@ -304,6 +320,23 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       : (_isEdit ? 'Simpan Perubahan' : 'Tambahkan Barang'),
                 ),
               ),
+              if (!_isEdit) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed:
+                      _isSaving ? null : () => _saveItem(addAnother: true),
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  label: const Text('Simpan & Tambah Lagi'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primaryDark,
+                    side: const BorderSide(color: AppColors.primary),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

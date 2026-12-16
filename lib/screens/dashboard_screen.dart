@@ -59,15 +59,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final success = await provider.addShoppingList(name);
     if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Daftar "$name" berhasil dibuat.'
-              : (provider.errorMessage ?? 'Gagal membuat daftar belanja.'),
+    if (success && provider.activeLists.isNotEmpty) {
+      final createdList = provider.activeLists.first;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Daftar "$name" dibuat. Silakan tambah barang.')),
+      );
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ShoppingDetailScreen(shoppingList: createdList),
         ),
-      ),
-    );
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            provider.errorMessage ?? 'Gagal membuat daftar belanja.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -479,13 +490,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       const Text(
                         'Tekan tombol "Buat Daftar Belanja Baru" di atas untuk memulai.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Cara Pakai Cepat:',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                            SizedBox(height: 6),
+                            Text(
+                              '1. Buat daftar (Harian / Mingguan / Bulanan)\n'
+                              '2. Tambah barang yang mau dibeli\n'
+                              '3. Centang barang & isi harga asli saat di toko',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

@@ -653,7 +653,9 @@ class _ActualPriceDialogState extends State<_ActualPriceDialog> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: '${widget.initialPrice}');
+    _controller = TextEditingController(
+      text: widget.initialPrice > 0 ? '${widget.initialPrice}' : '',
+    );
   }
 
   @override
@@ -689,6 +691,7 @@ class _ActualPriceDialogState extends State<_ActualPriceDialog> {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
                 labelText: 'Harga Aktual (Rp)',
+                hintText: 'Contoh: 15000',
               ),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {

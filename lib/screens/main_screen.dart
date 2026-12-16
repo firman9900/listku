@@ -3,6 +3,7 @@ import 'package:listku/providers/shopping_provider.dart';
 import 'package:listku/screens/dashboard_screen.dart';
 import 'package:listku/screens/history_screen.dart';
 import 'package:listku/screens/shopping_lists_screen.dart';
+import 'package:listku/screens/statistics_screen.dart';
 import 'package:listku/widgets/custom_bottom_navigation.dart';
 import 'package:provider/provider.dart';
 
@@ -38,6 +39,7 @@ class _MainScreenState extends State<MainScreen> {
         onOpenListsTab: () => _onTabSelected(1),
       ),
       const ShoppingListsScreen(),
+      const StatisticsScreen(),
       const HistoryScreen(),
     ];
 

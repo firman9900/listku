@@ -7,8 +7,10 @@ import 'package:listku/main.dart';
 import 'package:listku/models/shopping_item.dart';
 import 'package:listku/models/shopping_list.dart';
 import 'package:listku/providers/shopping_provider.dart';
+import 'package:listku/screens/add_item_screen.dart';
 import 'package:listku/screens/dashboard_screen.dart';
 import 'package:listku/screens/shopping_detail_screen.dart';
+import 'package:listku/screens/statistics_screen.dart';
 import 'package:listku/utils/app_theme.dart';
 import 'package:listku/widgets/dashboard_sky_background.dart';
 import 'package:listku/widgets/spending_chart_card.dart';
@@ -79,7 +81,9 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    expect(find.text('Daftar Belanja'), findsWidgets);
+    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Daftar'), findsOneWidget);
+    expect(find.text('Statistik'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
   });
 
@@ -250,5 +254,65 @@ void main() {
 
     expect(find.text('Selamat Malam!'), findsOneWidget);
     expect(find.text('Suasana Malam'), findsOneWidget);
+  });
+
+  testWidgets('AddItemScreen mengizinkan harga opsional & Simpan Tambah Lagi',
+      (WidgetTester tester) async {
+    final provider = ShoppingProvider(dbHelper: _WidgetFakeDb());
+    await provider.addShoppingList('Belanja Harian');
+    final listId = provider.activeLists.first.id!;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ShoppingProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: AddItemScreen(listId: listId),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, 'Garam Dapur');
+    await tester.tap(find.text('Simpan & Tambah Lagi'));
+    await tester.pumpAndSettle();
+
+    expect(provider.itemsForList(listId).length, 1);
+    expect(provider.itemsForList(listId).first.name, 'Garam Dapur');
+    expect(provider.itemsForList(listId).first.estimatedPrice, 0);
+  });
+
+  testWidgets('StatisticsScreen menampilkan perbandingan dan grafik fl_chart',
+      (WidgetTester tester) async {
+    final provider = ShoppingProvider(dbHelper: _WidgetFakeDb());
+    await provider.addShoppingList('Belanja Mingguan');
+    final list = provider.activeLists.first;
+
+    await provider.addShoppingItem(
+      ShoppingItem(
+        listId: list.id!,
+        name: 'Ayam Fillet',
+        category: 'Makanan dan Minuman',
+        quantity: 1,
+        unit: 'Kg',
+        estimatedPrice: 55000,
+        actualPrice: 50000,
+        isBought: true,
+      ),
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ShoppingProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const StatisticsScreen(),
+        ),
+      ),
+    );
+
+    expect(find.text('Statistik Belanja'), findsOneWidget);
+    expect(find.text('Lebih Hemat'), findsOneWidget);
+    expect(find.text('Rp 5.000'), findsOneWidget);
+    expect(find.byType(PieChart), findsOneWidget);
   });
 }
